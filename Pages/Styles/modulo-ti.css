@@ -609,6 +609,29 @@
   cursor: pointer;
 }
 
+.manutencao-header-acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.manutencao-header-acoes .btn-imprimir-manutencao {
+  width: auto;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #cbd7e8;
+  border-radius: 7px;
+  background: #fff;
+  color: #174ea6;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.manutencao-header-acoes .btn-imprimir-manutencao:hover {
+  background: #174ea6;
+  color: #fff;
+}
+
 .manutencao-modal-conteudo form {
   display: flex;
   flex-direction: column;

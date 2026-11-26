@@ -164,8 +164,9 @@
                 <input id="solicitante-email" type="email" maxlength="160" required>
               </div>
               <div>
-                <label for="solicitante-telefone">Telefone</label>
-                <input id="solicitante-telefone" maxlength="40">
+                <label for="chamado-pipefy">Chamado no Pipefy</label>
+                <input id="chamado-pipefy" type="url"
+                  maxlength="500" placeholder="https://app.pipefy.com/organizations/...">
               </div>
             </div>
 
@@ -190,7 +191,12 @@
               <span class="eyebrow">ATENDIMENTO TÉCNICO</span>
               <h2>Detalhes da manutenção</h2>
             </div>
-            <button type="button" id="fechar-detalhes-manutencao">×</button>
+            <div class="manutencao-header-acoes">
+              <button type="button" id="imprimir-detalhes-manutencao"
+                class="btn-imprimir-manutencao">Imprimir</button>
+              <button type="button" id="fechar-detalhes-manutencao"
+                aria-label="Fechar">×</button>
+            </div>
           </header>
           <div id="detalhes-manutencao-conteudo"></div>
         </div>
@@ -203,6 +209,7 @@
     $('btn-atualizar-manutencoes').addEventListener('click', carregarDados);
     $('fechar-modal-manutencao').addEventListener('click', fecharFormulario);
     $('cancelar-manutencao').addEventListener('click', fecharFormulario);
+    $('imprimir-detalhes-manutencao').addEventListener('click', imprimirDetalhes);
     $('fechar-detalhes-manutencao').addEventListener('click', fecharDetalhes);
     $('form-manutencao').addEventListener('submit', salvarSolicitacao);
 
@@ -363,7 +370,7 @@
         <span>${dataFormatada(item.data_abertura)}</span>
       </div>
       <div class="kanban-card-acoes">
-        <button type="button" data-acao="detalhes">Detalhes</button>
+        <button type="button" data-acao="detalhes">Mais detalhes</button>
         <button type="button" data-acao="avancar">Alterar etapa</button>
       </div>
       <div class="kanban-card-acoes kanban-card-acompanhamento">
@@ -522,7 +529,7 @@
       solicitante_nome: nome,
       solicitante_email: email,
       solicitante_setor: normalizar($('solicitante-setor').value) || null,
-      solicitante_telefone: normalizar($('solicitante-telefone').value) || null,
+      chamado_pipefy: normalizar($('chamado-pipefy').value) || null,
       descricao_problema: descricao,
       prioridade: $('manutencao-prioridade').value,
       status: 'solicitacao_aberta'
@@ -675,6 +682,15 @@
 
   async function abrirDetalhes(item) {
     const ativo = ativoDaManutencao(item);
+    const chamadoPipefy = normalizar(item.chamado_pipefy);
+    let chamadoPipefyHtml = 'Não informado';
+
+    if (/^https?:\/\//i.test(chamadoPipefy)) {
+      chamadoPipefyHtml =
+        `<a href="${escapar(chamadoPipefy)}" target="_blank" rel="noopener noreferrer">${escapar(chamadoPipefy)}</a>`;
+    } else if (chamadoPipefy) {
+      chamadoPipefyHtml = escapar(chamadoPipefy);
+    }
 
     const { data: historico, error } = await db
       .from('historico_manutencoes')
@@ -692,6 +708,7 @@
       <p><strong>Equipamento:</strong> ${escapar(item.equipamento_descricao || ativo?.descricao)}</p>
       <p><strong>Solicitante:</strong> ${escapar(item.solicitante_nome)}</p>
       <p><strong>Setor:</strong> ${escapar(item.solicitante_setor || '—')}</p>
+      <p><strong>Chamado no Pipefy:</strong> ${chamadoPipefyHtml}</p>
       <p><strong>Prioridade:</strong> ${escapar(item.prioridade)}</p>
       <p><strong>Status:</strong> ${escapar(nomeEtapa(item.status))}</p>
       <p><strong>Problema:</strong> ${escapar(item.descricao_problema)}</p>
@@ -721,6 +738,60 @@
 
   function fecharDetalhes() {
     $('modal-detalhes-manutencao').hidden = true;
+  }
+
+  function imprimirDetalhes() {
+    const conteudo = $('detalhes-manutencao-conteudo');
+    if (!conteudo) return;
+
+    const copia = conteudo.cloneNode(true);
+    copia.querySelectorAll('button').forEach(botao => botao.remove());
+
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+      <html lang="pt-br">
+        <head>
+          <meta charset="UTF-8">
+          <title>Detalhes da manutenção</title>
+          <style>
+            * { box-sizing: border-box; }
+            body { margin: 0; padding: 24px; color: #202b3c; font-family: Arial, sans-serif; font-size: 12px; }
+            .cabecalho-impressao { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 2px solid #174ea6; }
+            .cabecalho-impressao h1 { margin: 0; font-size: 18px; }
+            .cabecalho-impressao small { color: #697586; }
+            h3 { margin: 18px 0 8px; font-size: 15px; }
+            p { margin: 7px 0; line-height: 1.5; }
+            hr { margin: 18px 0; border: 0; border-top: 1px solid #d9dfE8; }
+            .historico-manutencao { display: flex; flex-direction: column; gap: 8px; }
+            .historico-manutencao article { padding: 10px 12px; border: 1px solid #d9dfe8; border-radius: 6px; break-inside: avoid; }
+            .historico-manutencao strong { color: #174ea6; }
+            .historico-manutencao small { color: #697586; }
+            @media print {
+              body { padding: 10mm; }
+              @page { margin: 12mm; size: A4 portrait; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="cabecalho-impressao">
+            <h1>Detalhes da manutenção</h1>
+            <small>Emitido em ${escapar(new Date().toLocaleString('pt-BR'))}</small>
+          </div>
+          ${copia.innerHTML}
+        </body>
+      </html>`);
+    doc.close();
+
+    setTimeout(() => {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+      setTimeout(() => iframe.remove(), 1000);
+    }, 250);
   }
 
   async function editarDiagnostico(item) {
